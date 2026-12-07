@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.1](https://github.com/VeryGoodOpenSource/very_good_cli/compare/v1.8.0...v1.8.1) (2026-12-07)
+
+
+### Miscellaneous Chores
+
+* **site:** 1.4.0 ([#1833](https://github.com/VeryGoodOpenSource/very_good_cli/issues/1833)) ([2f0241a](https://github.com/VeryGoodOpenSource/very_good_cli/commit/2f0241ac0f5845dd68f2675f46cecce9f2d06576))
+
 ## [1.8.0](https://github.com/VeryGoodOpenSource/very_good_cli/compare/v1.7.0...v1.8.0) (2026-12-07)
 
 
