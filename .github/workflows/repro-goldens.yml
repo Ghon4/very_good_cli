@@ -1,0 +1,68 @@
+name: repro-goldens
+
+on:
+  workflow_dispatch:
+
+jobs:
+  repro:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: install the cli from this checkout
+        run: |
+          dart pub global activate --source path .
+          echo "$HOME/.pub-cache/bin" >> "$GITHUB_PATH"
+
+      - name: build a package with two goldens of the same name
+        run: |
+          set -e
+          flutter create --template=app --project-name fixture /tmp/fixture > /dev/null
+          cd /tmp/fixture
+          rm -rf test
+          mkdir -p test/blue test/red
+          cat > test/blue/box_test.dart <<'DART'
+          import 'package:flutter_test/flutter_test.dart';
+
+          void main() {
+            testWidgets('blue box', (tester) async {
+              await tester.pumpWidget(const SizedBox(width: 10, height: 10));
+              await expectLater(find.byType(SizedBox), matchesGoldenFile('box.png'));
+            });
+          }
+          DART
+          cat > test/red/box_test.dart <<'DART'
+          import 'package:flutter_test/flutter_test.dart';
+
+          void main() {
+            testWidgets('red box', (tester) async {
+              await tester.pumpWidget(const SizedBox(width: 20, height: 20));
+              await expectLater(find.byType(SizedBox), matchesGoldenFile('box.png'));
+            });
+          }
+          DART
+          flutter pub get > /dev/null
+          flutter test --update-goldens
+          find test -name '*.png' | sort
+
+      - name: plain flutter test, as the control
+        run: |
+          cd /tmp/fixture
+          set +e
+          flutter test > /tmp/plain.log 2>&1
+          echo "PLAIN_EXIT=$?"
+          tail -20 /tmp/plain.log
+
+      - name: very_good test, with the optimizer on
+        run: |
+          cd /tmp/fixture
+          set +e
+          very_good test > /tmp/optimized.log 2>&1
+          echo "OPTIMIZED_EXIT=$?"
+          tail -40 /tmp/optimized.log
+          echo "----- the generated optimizer file -----"
+          head -40 test/.test_optimizer.dart 2>/dev/null || echo "no .test_optimizer.dart"
