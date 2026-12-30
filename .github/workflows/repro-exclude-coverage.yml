@@ -1,0 +1,74 @@
+name: repro-exclude-coverage
+
+on:
+  workflow_dispatch:
+
+jobs:
+  repro:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dart-lang/setup-dart@v1
+
+      - name: install the cli from this checkout
+        run: |
+          dart pub global activate --source path .
+          echo "$HOME/.pub-cache/bin" >> "$GITHUB_PATH"
+
+      - name: build a package with one generated file
+        run: |
+          set -e
+          mkdir -p /tmp/cov/lib /tmp/cov/test
+          cd /tmp/cov
+          cat > pubspec.yaml <<'YAML'
+          name: cov
+          environment:
+            sdk: ^3.0.0
+          dev_dependencies:
+            test: ^1.25.0
+          YAML
+          cat > lib/core.dart <<'DART'
+          int used() => 1;
+
+          int unused() {
+            return 2;
+          }
+          DART
+          cat > lib/extra.g.dart <<'DART'
+          int generated() => 3;
+          DART
+          cat > test/core_test.dart <<'DART'
+          import 'package:cov/core.dart';
+          import 'package:cov/extra.g.dart';
+          import 'package:test/test.dart';
+
+          void main() {
+            test('both are called', () {
+              expect(used(), 1);
+              expect(generated(), 3);
+            });
+          }
+          DART
+          dart pub get > /dev/null
+          echo "built"
+
+      - name: without the exclusion
+        run: |
+          cd /tmp/cov
+          rm -rf coverage
+          set +e
+          very_good dart test --min-coverage 100 2>&1 | grep -E "Expected coverage" || true
+          echo "lcov files:"
+          grep '^SF:' coverage/lcov.info || true
+
+      - name: with --exclude-coverage
+        run: |
+          cd /tmp/cov
+          rm -rf coverage
+          set +e
+          very_good dart test --min-coverage 100 --exclude-coverage '**/*.g.dart' 2>&1 | grep -E "Expected coverage" || true
+          echo "lcov files:"
+          grep '^SF:' coverage/lcov.info || true
+          echo "the excluded file in the report:"
+          grep -n "extra.g.dart" coverage/lcov.info || echo "not in the report"
